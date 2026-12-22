@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CloudGuard - Real-Time AWS Security Auto-Fixer and Zombie Cost Hunter
+
+Parameters:
+  RemediationMode:
+    Type: String
+    Default: auto
+    AllowedValues:
+      - auto
+      - dry-run
+    Description: Set to 'auto' for automatic remediation or 'dry-run' for alert-only mode.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 256
+
+Resources:
+  CloudGuardAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: CloudGuardAlerts
+
+  AutoRemediatorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/auto_remediator/
+      Handler: app.lambda_handler
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !Ref CloudGuardAlertsTopic
+          MODE: !Ref RemediationMode
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt CloudGuardAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:PutBucketPublicAccessBlock
+                - ec2:RevokeSecurityGroupIngress
+              Resource: '*'
+      Events:
+        SecurityEventRule:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source:
+                - aws.s3
+                - aws.ec2
+              detail-type:
+                - AWS API Call via CloudTrail
+              detail:
+                eventName:
+                  - PutBucketPolicy
+                  - AuthorizeSecurityGroupIngress
+
+  ZombieScannerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/zombie_scanner/
+      Handler: app.lambda_handler
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !Ref CloudGuardAlertsTopic
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt CloudGuardAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ec2:DescribeVolumes
+                - ec2:DescribeAddresses
+              Resource: '*'
+      Events:
+        WeeklyZombieScan:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 10 ? * MON *)
+            Description: Weekly Monday 10 AM UTC scan for unattached EBS and unused EIPs
+
+  IncidentExplainerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/incident_explainer/
+      Handler: app.lambda_handler
+      Timeout: 60
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !Ref CloudGuardAlertsTopic
+          BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20240620-v1:0
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt CloudGuardAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: '*'
+      Events:
+        SecurityIncidentRule:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source:
+                - aws.s3
+                - aws.ec2
+              detail-type:
+                - AWS API Call via CloudTrail
+              detail:
+                eventName:
+                  - PutBucketPolicy
+                  - AuthorizeSecurityGroupIngress
+
+Outputs:
+  SNSTopicArn:
+    Description: ARN of the CloudGuard SNS Alerts Topic
+    Value: !Ref CloudGuardAlertsTopic
+  AutoRemediatorFunctionArn:
+    Description: ARN of the AutoRemediator Lambda Function
+    Value: !GetAtt AutoRemediatorFunction.Arn
+  ZombieScannerFunctionArn:
+    Description: ARN of the ZombieScanner Lambda Function
+    Value: !GetAtt ZombieScannerFunction.Arn
+  IncidentExplainerFunctionArn:
+    Description: ARN of the IncidentExplainer Lambda Function
+    Value: !GetAtt IncidentExplainerFunction.Arn
