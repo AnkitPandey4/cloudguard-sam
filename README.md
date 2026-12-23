@@ -54,74 +54,7 @@
 
 ## 3. Architecture Workflow (Landscape)
 
-<table>
-  <tr>
-    <td align="center"><b>1. Event Source</b></td>
-    <td align="center"></td>
-    <td align="center"><b>2. Event Router</b></td>
-    <td align="center"></td>
-    <td align="center"><b>3. Serverless Compute</b></td>
-    <td align="center"></td>
-    <td align="center"><b>4. Action / AI Engine</b></td>
-    <td align="center"></td>
-    <td align="center"><b>5. Notification</b></td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Management-Governance/CloudTrail.svg" width="48"/><br/>
-      <b>AWS CloudTrail</b><br/><sub>API Events</sub>
-    </td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/App-Integration/EventBridge.svg" width="48"/><br/>
-      <b>Amazon EventBridge</b><br/><sub>Security &amp; Cron Rules</sub>
-    </td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg" width="48"/><br/>
-      <b>Auto-Remediator</b><br/><sub>Python 3.12</sub>
-    </td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Storage/Simple-Storage-Service.svg" width="40"/>
-      <img src="https://icon.icepanel.io/AWS/svg/Compute/EC2.svg" width="40"/><br/>
-      <b>S3 &amp; EC2 SG</b><br/><sub>Auto-Lockdown</sub>
-    </td>
-    <td align="center">➡️</td>
-    <td align="center" rowspan="3">
-      <img src="https://icon.icepanel.io/AWS/svg/App-Integration/Simple-Notification-Service.svg" width="52"/><br/>
-      <b>Amazon SNS</b><br/><sub>CloudGuardAlerts</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" colspan="3"><sub>Real-Time Security Trigger</sub></td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg" width="48"/><br/>
-      <b>Incident Explainer</b><br/><sub>Python 3.12</sub>
-    </td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Machine-Learning/Bedrock.svg" width="48"/><br/>
-      <b>Amazon Bedrock</b><br/><sub>Claude 3.5 Sonnet</sub>
-    </td>
-    <td align="center">➡️</td>
-  </tr>
-  <tr>
-    <td align="center" colspan="3"><sub>Weekly Monday 10 AM UTC</sub></td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg" width="48"/><br/>
-      <b>Zombie Scanner</b><br/><sub>Python 3.12</sub>
-    </td>
-    <td align="center">➡️</td>
-    <td align="center">
-      <img src="https://icon.icepanel.io/AWS/svg/Compute/EC2.svg" width="48"/><br/>
-      <b>EC2 EBS &amp; EIPs</b><br/><sub>Waste Audit</sub>
-    </td>
-    <td align="center">➡️</td>
-  </tr>
-</table>
+![CloudGuard Architecture](docs/architecture.jpg)
 
 **Step-by-Step Workflow:**
 1. **CloudTrail Detection:** Captures `PutBucketPolicy` and `AuthorizeSecurityGroupIngress` API calls in real time.
