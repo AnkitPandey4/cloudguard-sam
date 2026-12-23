@@ -1,9 +1,11 @@
 # **CloudGuard — Real-Time AWS Security Auto-Fixer & Zombie Cost Hunter**
 
 [![AWS SAM](https://img.shields.io/badge/IaC-AWS%20SAM-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/serverless/sam/)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![AWS Lambda](https://img.shields.io/badge/Compute-AWS%20Lambda-FF9900?style=for-the-badge&logo=awslambda&logoColor=white)](https://aws.amazon.com/lambda/)
+[![CloudTrail](https://img.shields.io/badge/Security-AWS%20CloudTrail-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/cloudtrail/)
+[![EventBridge](https://img.shields.io/badge/Events-Amazon%20EventBridge-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/eventbridge/)
 [![Amazon Bedrock](https://img.shields.io/badge/GenAI-Amazon%20Bedrock-8C4FFF?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/bedrock/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-2E8B57?style=for-the-badge)](LICENSE)
+[![Amazon SNS](https://img.shields.io/badge/Alerts-Amazon%20SNS-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/sns/)
 
 > **An event-driven AWS security auto-remediation and FinOps cost-governance platform that locks misconfigurations in seconds, hunts idle cloud waste weekly, and explains incidents using Generative AI.**
 
@@ -36,32 +38,90 @@
 ## 2. Solution
 
 > [!TIP]
-> **CloudGuard** acts as an automated **24x7 Security Guard + FinOps Auditor** — eliminating human response lag and monthly billing surprises.
+> **CloudGuard** acts as an automated **24x7 Security Guard + FinOps Auditor** — eliminating human response lag, preventing data leaks before attackers strike, and stopping silent monthly billing surprises.
 
-1. **Real-Time Auto-Remediation:** Instantly detects `PutBucketPolicy` (public S3) and `AuthorizeSecurityGroupIngress` (SSH port `22` open to `0.0.0.0/0`) via CloudTrail & EventBridge, locking them down automatically in `auto` mode (or alerting in `dry-run` mode).
-2. **Weekly Zombie Cost Audit:** Scans the AWS account every Monday at 10:00 AM UTC for unattached EBS volumes (`$0.05/GB-mo`) and unused Elastic IPs (`$3.65/mo`), dispatching a clear FinOps waste report via SNS.
-3. **GenAI Incident Explainer:** Sends security events to **Amazon Bedrock (Claude 3.5 Sonnet)** to generate a structured 4-part analysis (**Incident Summary**, **Risk Level**, **Terraform Fix**, **Immediate Action**).
+1. **Real-Time Security Auto-Remediation (Stops Breaches in Seconds):**
+   - **What happens:** The moment a developer accidentally attaches a public S3 bucket policy (`PutBucketPolicy`) or opens SSH port `22` to the entire internet (`0.0.0.0/0` via `AuthorizeSecurityGroupIngress`), **CloudTrail** and **EventBridge** trigger `AutoRemediatorFunction` within seconds.
+   - **How it fixes it:** In `auto` mode, it immediately enables **S3 PublicAccessBlock** or **revokes the exposed SSH rule** on the EC2 Security Group. In `dry-run` mode, it safely logs the risk without modifying resources and sends an alert.
+2. **Weekly Zombie Cost Audit (Stops Silent Cloud Waste):**
+   - **What happens:** Every Monday at 10:00 AM UTC, **EventBridge** triggers `ZombieScannerFunction` to audit the AWS account.
+   - **How it saves money:** It scans for **unattached EBS volumes** (`$0.05/GB-month`) and **unused Elastic IPs** (`$3.65/month`) left behind after server deletions, calculates the exact monthly dollar waste, and emails a clean FinOps report via **SNS**.
+3. **GenAI Incident Explainer (Eliminates Manual Log Triage):**
+   - **What happens:** Instead of forcing engineers to read complex raw CloudTrail JSON logs, `IncidentExplainerFunction` sends the security event to **Amazon Bedrock (Claude 3.5 Sonnet)**.
+   - **What you get:** Within seconds, your team receives a structured 4-part email: **Incident Summary**, **Risk Level**, **Copy-Pasteable Terraform Fix**, and **Immediate Human Action**.
 
 ---
 
 ## 3. Architecture Workflow (Landscape)
 
-```mermaid
-flowchart LR
-    CT["<img src='https://icon.icepanel.io/AWS/svg/Management-Governance/CloudTrail.svg' width='35'/><br/><b>AWS CloudTrail</b><br/>(API Events)"] --> EB["<img src='https://icon.icepanel.io/AWS/svg/App-Integration/EventBridge.svg' width='35'/><br/><b>Amazon EventBridge</b><br/>(Security & Cron Rules)"]
-    EB -->|"Real-Time Security"| AR["<img src='https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg' width='35'/><br/><b>AWS Lambda</b><br/>Auto-Remediator"]
-    EB -->|"Real-Time Security"| IE["<img src='https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg' width='35'/><br/><b>AWS Lambda</b><br/>Incident Explainer"]
-    EB -->|"Monday 10 AM UTC"| ZS["<img src='https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg' width='35'/><br/><b>AWS Lambda</b><br/>Zombie Scanner"]
-    AR -->|"Lock S3 / Revoke SSH"| AWS["<img src='https://icon.icepanel.io/AWS/svg/Storage/Simple-Storage-Service.svg' width='35'/> <img src='https://icon.icepanel.io/AWS/svg/Compute/EC2.svg' width='35'/><br/><b>Amazon S3 & EC2 SG</b>"]
-    AR -->|"Alert"| SNS["<img src='https://icon.icepanel.io/AWS/svg/App-Integration/Simple-Notification-Service.svg' width='35'/><br/><b>Amazon SNS</b><br/>(CloudGuardAlerts)"]
-    IE -->|"Prompt"| BR["<img src='https://icon.icepanel.io/AWS/svg/Machine-Learning/Bedrock.svg' width='35'/><br/><b>Amazon Bedrock</b><br/>(Claude 3.5 Sonnet)"]
-    BR -->|"4-Part Analysis"| SNS
-    ZS -->|"Scan EBS & EIPs"| EC2["<img src='https://icon.icepanel.io/AWS/svg/Compute/EC2.svg' width='35'/><br/><b>Amazon EC2</b><br/>Volumes & EIPs"]
-    ZS -->|"Cost Report"| SNS
-
-    classDef awsCard fill:#FFFFFF,stroke:#232F3E,stroke-width:2px,color:#232F3E;
-    class CT,EB,AR,IE,ZS,AWS,SNS,BR,EC2 awsCard;
-```
+<table>
+  <tr>
+    <td align="center"><b>1. Event Source</b></td>
+    <td align="center"></td>
+    <td align="center"><b>2. Event Router</b></td>
+    <td align="center"></td>
+    <td align="center"><b>3. Serverless Compute</b></td>
+    <td align="center"></td>
+    <td align="center"><b>4. Action / AI Engine</b></td>
+    <td align="center"></td>
+    <td align="center"><b>5. Notification</b></td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Management-Governance/CloudTrail.svg" width="48"/><br/>
+      <b>AWS CloudTrail</b><br/><sub>API Events</sub>
+    </td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/App-Integration/EventBridge.svg" width="48"/><br/>
+      <b>Amazon EventBridge</b><br/><sub>Security &amp; Cron Rules</sub>
+    </td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg" width="48"/><br/>
+      <b>Auto-Remediator</b><br/><sub>Python 3.12</sub>
+    </td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Storage/Simple-Storage-Service.svg" width="40"/>
+      <img src="https://icon.icepanel.io/AWS/svg/Compute/EC2.svg" width="40"/><br/>
+      <b>S3 &amp; EC2 SG</b><br/><sub>Auto-Lockdown</sub>
+    </td>
+    <td align="center">➡️</td>
+    <td align="center" rowspan="3">
+      <img src="https://icon.icepanel.io/AWS/svg/App-Integration/Simple-Notification-Service.svg" width="52"/><br/>
+      <b>Amazon SNS</b><br/><sub>CloudGuardAlerts</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><sub>Real-Time Security Trigger</sub></td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg" width="48"/><br/>
+      <b>Incident Explainer</b><br/><sub>Python 3.12</sub>
+    </td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Machine-Learning/Bedrock.svg" width="48"/><br/>
+      <b>Amazon Bedrock</b><br/><sub>Claude 3.5 Sonnet</sub>
+    </td>
+    <td align="center">➡️</td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><sub>Weekly Monday 10 AM UTC</sub></td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Compute/Lambda.svg" width="48"/><br/>
+      <b>Zombie Scanner</b><br/><sub>Python 3.12</sub>
+    </td>
+    <td align="center">➡️</td>
+    <td align="center">
+      <img src="https://icon.icepanel.io/AWS/svg/Compute/EC2.svg" width="48"/><br/>
+      <b>EC2 EBS &amp; EIPs</b><br/><sub>Waste Audit</sub>
+    </td>
+    <td align="center">➡️</td>
+  </tr>
+</table>
 
 **Step-by-Step Workflow:**
 1. **CloudTrail Detection:** Captures `PutBucketPolicy` and `AuthorizeSecurityGroupIngress` API calls in real time.
