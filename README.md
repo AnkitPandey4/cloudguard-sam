@@ -151,6 +151,49 @@ Total Estimated Waste:  $8.65/month
 
 ---
 
+### Live AWS Console Verification & Execution Proof
+
+> [!NOTE]
+> All components below were deployed declaratively via **AWS SAM (`cloudguard-sam`)** in `us-east-1` and verified with live execution.
+
+#### 1. AWS CloudFormation Stack (`cloudguard-sam`) — `CREATE_COMPLETE`
+![CloudFormation Outputs](docs/cloudformation-outputs.jpg)
+- **What is this:** The deployed `cloudguard-sam` CloudFormation stack in `us-east-1` showing `CREATE_COMPLETE` status and exported resource ARNs.
+- **What's happening:** AWS SAM compiled `template.yaml` and automatically provisioned all 3 Lambda functions, least-privilege IAM roles, EventBridge rules, and the `CloudGuardAlerts` SNS topic.
+- **Result:** 100% reproducible, zero-manual-console Infrastructure as Code deployment.
+
+#### 2. Amazon SNS Live Email Notification — Weekly Zombie Cost Report
+![SNS Email Alert](docs/sns-email-alert.jpg)
+- **What is this:** A live email alert delivered by **Amazon SNS (`CloudGuardAlerts`)** after invoking `ZombieScannerFunction`.
+- **What's happening:** The Lambda scanned all EC2 EBS volumes (`status=available`) and Elastic IPs (`no association`), calculated monthly waste (`$0.00/mo` — clean account), and published the formatted FinOps report.
+- **Result:** Instant, actionable cost visibility delivered straight to the engineering team's inbox.
+
+#### 3. AWS Lambda — `AutoRemediatorFunction` (Security Auto-Fixer)
+![Lambda Auto-Remediator](docs/lambda-auto-remediator.jpg)
+- **What is this:** The deployed `AutoRemediatorFunction` (Python 3.12) wired to an **Amazon EventBridge** trigger.
+- **What's happening:** Listens for `PutBucketPolicy` and `AuthorizeSecurityGroupIngress` CloudTrail events; in `auto` mode, it immediately applies `PutPublicAccessBlock` or revokes public SSH (`0.0.0.0/0` port 22) rules.
+- **Result:** Sub-second security lockdown before automated internet scanners can exploit exposed resources.
+
+#### 4. AWS Lambda — `ZombieScannerFunction` (Weekly FinOps Auditor)
+![Lambda Zombie Scanner](docs/lambda-zombie-scanner.jpg)
+- **What is this:** The deployed `ZombieScannerFunction` (Python 3.12) scheduled via **EventBridge** (`cron(0 10 ? * MON *)`).
+- **What's happening:** Audits unattached EBS volumes (`$0.05/GB-month`) and unused Elastic IPs (`$3.65/month`) every Monday at 10:00 AM UTC.
+- **Result:** Eliminates silent cloud billing waste without manual console checks.
+
+#### 5. AWS Lambda — `IncidentExplainerFunction` (Bedrock GenAI Triage)
+![Lambda Incident Explainer](docs/lambda-incident-explainer.jpg)
+- **What is this:** The deployed `IncidentExplainerFunction` (Python 3.12) integrated with **Amazon Bedrock (Claude 3.5 Sonnet)**.
+- **What's happening:** Receives security events, builds a structured prompt, and invokes Claude 3.5 Sonnet to generate a 4-part analysis (**Incident Summary**, **Risk Level**, **Terraform Fix**, **Immediate Action**).
+- **Result:** Turns raw CloudTrail JSON into human-readable remediation guidance in seconds.
+
+#### 6. Amazon EventBridge — Real-Time Security Rules
+![EventBridge Rules](docs/eventbridge-rules.jpg)
+- **What is this:** Active **Amazon EventBridge** rules (`Enabled`, `default` event bus) created by the `cloudguard-sam` stack.
+- **What's happening:** Continuously matches CloudTrail management events and fans them out simultaneously to `AutoRemediatorFunction` and `IncidentExplainerFunction`.
+- **Result:** Zero-polling, event-driven security automation.
+
+---
+
 ## 9. Security, Cost Breakdown & Troubleshooting
 
 ### Security
