@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudGuard — 3D AWS Architecture</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0b1120; color: #f8fafc; overflow: hidden; }
+    #hud {
+      position: fixed; top: 16px; left: 16px; z-index: 10;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #334155;
+      border-radius: 12px; padding: 14px 18px; max-width: 340px; backdrop-filter: blur(8px);
+    }
+    #hud h1 { font-size: 16px; color: #ff9900; margin-bottom: 4px; }
+    #hud p { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+    #legend {
+      position: fixed; bottom: 16px; left: 16px; z-index: 10;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #334155;
+      border-radius: 10px; padding: 10px 14px; font-size: 12px; display: flex; gap: 14px;
+    }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+    #info {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #475569;
+      border-radius: 12px; padding: 14px 18px; width: 280px; display: none;
+    }
+    #info h2 { font-size: 14px; color: #38bdf8; margin-bottom: 6px; }
+    #info p { font-size: 12px; color: #e2e8f0; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <h1>CloudGuard — 3D AWS Architecture</h1>
+    <p>Drag to rotate • Scroll to zoom • Click any node for details.<br/>Real-time Security Auto-Fixer, Weekly Zombie Cost Hunter &amp; Bedrock AI.</p>
+  </div>
+  <div id="info"><h2 id="info-title"></h2><p id="info-desc"></p></div>
+  <div id="legend">
+    <span><i class="dot" style="background:#dd344c"></i>Security / Events</span>
+    <span><i class="dot" style="background:#ff9900"></i>Lambda Compute</span>
+    <span><i class="dot" style="background:#8c4fff"></i>Bedrock GenAI</span>
+    <span><i class="dot" style="background:#2e8b57"></i>S3 / EC2 Targets</span>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+    camera.position.set(0, 10, 18);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+    dir.position.set(10, 18, 12);
+    scene.add(dir);
+
+    const grid = new THREE.GridHelper(30, 30, 0x1e293b, 0x1e293b);
+    grid.position.y = -1.2;
+    scene.add(grid);
+
+    const nodesData = [
+      { id: 'ct',  name: 'AWS CloudTrail',          pos: [-9, 0, 0],   color: 0xdd344c, desc: 'Captures PutBucketPolicy & AuthorizeSecurityGroupIngress API calls in real time.' },
+      { id: 'eb',  name: 'Amazon EventBridge',      pos: [-5, 0, 0],   color: 0xdd344c, desc: 'Routes security events in real time & triggers Zombie Scanner every Monday 10 AM UTC.' },
+      { id: 'ar',  name: 'Lambda: Auto-Remediator', pos: [-1, 0, -4],  color: 0xff9900, desc: 'Locks public S3 buckets & revokes 0.0.0.0/0 SSH (port 22) rules automatically.' },
+      { id: 'ie',  name: 'Lambda: Incident Explainer', pos: [-1, 0, 0], color: 0xff9900, desc: 'Builds structured security prompts for Amazon Bedrock Claude 3.5 Sonnet.' },
+      { id: 'zs',  name: 'Lambda: Zombie Scanner',  pos: [-1, 0, 4],   color: 0xff9900, desc: 'Scans unattached EBS volumes ($0.05/GB) & unused EIPs ($3.65/mo) weekly.' },
+      { id: 's3',  name: 'Amazon S3 & EC2 SG',      pos: [3.5, 0, -4], color: 0x2e8b57, desc: 'Target resources locked down by Auto-Remediator.' },
+      { id: 'br',  name: 'Amazon Bedrock (Claude)', pos: [3.5, 0, 0],  color: 0x8c4fff, desc: 'Generates 4-part Incident Summary, Risk Level, Terraform Fix & Immediate Action.' },
+      { id: 'ec2', name: 'EC2 EBS & EIPs',          pos: [3.5, 0, 4],  color: 0x2e8b57, desc: 'Audited for idle monthly cloud waste.' },
+      { id: 'sns', name: 'Amazon SNS Alerts',       pos: [8, 0, 0],    color: 0xdd344c, desc: 'Delivers real-time security alerts, AI reports & weekly FinOps emails.' }
+    ];
+
+    const nodeMap = {};
+    const clickable = [];
+
+    function makeLabel(text) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 34px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 256, 75);
+      const tex = new THREE.CanvasTexture(c);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+      sp.scale.set(4.2, 1.05, 1);
+      return sp;
+    }
+
+    nodesData.forEach(n => {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 1.2, 1.8),
+        new THREE.MeshStandardMaterial({ color: n.color, roughness: 0.3, metalness: 0.2 })
+      );
+      mesh.position.set(...n.pos);
+      mesh.userData = n;
+      scene.add(mesh);
+      clickable.push(mesh);
+      nodeMap[n.id] = mesh.position.clone();
+
+      const lbl = makeLabel(n.name);
+      lbl.position.set(n.pos[0], n.pos[1] + 1.35, n.pos[2]);
+      scene.add(lbl);
+    });
+
+    const edges = [
+      ['ct','eb'], ['eb','ar'], ['eb','ie'], ['eb','zs'],
+      ['ar','s3'], ['s3','sns'], ['ie','br'], ['br','sns'], ['zs','ec2'], ['ec2','sns']
+    ];
+
+    const packets = [];
+    edges.forEach(([a, b]) => {
+      const p1 = nodeMap[a], p2 = nodeMap[b];
+      const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+      scene.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x475569 })));
+      const pkt = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      scene.add(pkt);
+      packets.push({ mesh: pkt, a: p1, b: p2, t: Math.random() });
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    window.addEventListener('click', e => {
+      mouse.x = (e.clientX / innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickable);
+      if (hits.length) {
+        const d = hits[0].object.userData;
+        document.getElementById('info-title').textContent = d.name;
+        document.getElementById('info-desc').textContent = d.desc;
+        document.getElementById('info').style.display = 'block';
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      packets.forEach(p => {
+        p.t = (p.t + 0.008) % 1;
+        p.mesh.position.lerpVectors(p.a, p.b, p.t);
+      });
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
